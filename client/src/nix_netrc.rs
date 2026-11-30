@@ -12,7 +12,7 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use tokio::fs::{self, OpenOptions};
 use tokio::io::AsyncWriteExt;
 use xdg::BaseDirectories;

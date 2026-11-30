@@ -22,14 +22,14 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
-use anyhow::{anyhow, Context as _, Result};
+use anyhow::{Context as _, Result, anyhow};
 use async_channel as channel;
 use bytes::Bytes;
 use futures::future::join_all;
 use futures::stream::Stream;
 use indicatif::{HumanBytes, MultiProgress, ProgressBar, ProgressState, ProgressStyle};
-use tokio::sync::{mpsc, Mutex};
-use tokio::task::{spawn, JoinHandle};
+use tokio::sync::{Mutex, mpsc};
+use tokio::task::{JoinHandle, spawn};
 use tokio::time;
 
 use crate::api::ApiClient;

@@ -96,7 +96,7 @@ pub use jwt_simple::{
     prelude::UnixTimeStamp,
 };
 use serde::{Deserialize, Serialize};
-use serde_with::{serde_as, BoolFromInt};
+use serde_with::{BoolFromInt, serde_as};
 
 use celler::cache::{CacheName, CacheNamePattern};
 

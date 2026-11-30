@@ -6,16 +6,16 @@ use std::str::FromStr as _;
 use std::sync::Arc;
 
 use bytes::Bytes;
-use futures::{stream, Stream, StreamExt};
+use futures::{Stream, StreamExt, stream};
 use nix_daemon::{Progress, Store};
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
 use tokio_util::io::ReaderStream;
 
-use super::{to_base_name, StorePath, ValidPathInfo};
+use super::{StorePath, ValidPathInfo, to_base_name};
+use crate::CellerError;
 use crate::error::CellerResult;
 use crate::hash::Hash;
-use crate::CellerError;
 
 /// High-level wrapper for the Unix Domain Socket Nix Store.
 pub struct NixStore {

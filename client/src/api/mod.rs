@@ -10,8 +10,8 @@ use futures::{
     stream::{self, StreamExt, TryStream, TryStreamExt},
 };
 use reqwest::{
-    header::{HeaderMap, HeaderValue, AUTHORIZATION, USER_AGENT},
     Body, Client as HttpClient, Response, StatusCode, Url,
+    header::{AUTHORIZATION, HeaderMap, HeaderValue, USER_AGENT},
 };
 use serde::Deserialize;
 
@@ -20,7 +20,7 @@ use crate::version::CELLER_DISTRIBUTOR;
 use celler::api::v1::cache_config::{CacheConfig, CreateCacheRequest};
 use celler::api::v1::get_missing_paths::{GetMissingPathsRequest, GetMissingPathsResponse};
 use celler::api::v1::upload_path::{
-    UploadPathNarInfo, UploadPathResult, CELLER_NAR_INFO, CELLER_NAR_INFO_PREAMBLE_SIZE,
+    CELLER_NAR_INFO, CELLER_NAR_INFO_PREAMBLE_SIZE, UploadPathNarInfo, UploadPathResult,
 };
 use celler::cache::CacheName;
 use celler::nix_store::StorePathHash;
