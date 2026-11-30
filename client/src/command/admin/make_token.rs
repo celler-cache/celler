@@ -112,7 +112,7 @@ enum SigningAlgorithm {
 }
 
 macro_rules! grant_permissions {
-    ($token:ident, $list:expr, $perm:ident) => {
+    ($token:ident, $list:expr_2021, $perm:ident) => {
         for pattern in $list {
             let perm = $token.get_or_insert_permission_mut(pattern.to_owned());
             perm.$perm = true;

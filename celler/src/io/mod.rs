@@ -71,12 +71,12 @@ where
             }
 
             while streams.len() < num_prefetch {
-                if let Some(chunk) = chunks.pop_front() {
+                match chunks.pop_front() { Some(chunk) => {
                     let stream = spawn(streamer(chunk, streamer_arg.clone()));
                     streams.push_back(stream);
-                } else {
+                } _ => {
                     break;
-                }
+                }}
             }
 
             if chunks.is_empty() && streams.is_empty() {

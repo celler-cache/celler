@@ -99,10 +99,10 @@ impl NixStore {
     /// Creates a NAR archive from a path.
     ///
     /// This is akin to `nix-store --dump`.
-    pub fn nar_from_path(
+    pub fn nar_from_path<P: AsRef<StorePath>>(
         &self,
-        store_path: impl AsRef<StorePath>,
-    ) -> impl Stream<Item = CellerResult<Bytes>> + Unpin + Send {
+        store_path: P,
+    ) -> impl Stream<Item = CellerResult<Bytes>> + Unpin + Send + use<P> {
         let full_store_path = self.get_full_path(store_path);
         let full_store_path_str = full_store_path
             .to_str()

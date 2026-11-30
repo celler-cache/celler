@@ -323,7 +323,7 @@ impl Token {
     }
 
     /// Returns the claims as a serializable value.
-    pub fn opaque_claims(&self) -> &impl Serialize {
+    pub fn opaque_claims(&self) -> &(impl Serialize + use<>) {
         &self.0
     }
 

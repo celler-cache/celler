@@ -3,7 +3,7 @@ use super::*;
 use celler::cache::CacheName;
 
 macro_rules! cache {
-    ($n:expr) => {
+    ($n:expr_2021) => {
         CacheName::new($n.to_string()).unwrap()
     };
 }
