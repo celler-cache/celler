@@ -14,7 +14,7 @@ use std::str::FromStr;
 
 use lazy_static::lazy_static;
 use regex::Regex;
-use serde::{de, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de};
 use wildmatch::WildMatch;
 
 use crate::error::{CellerError, CellerResult};
@@ -200,7 +200,7 @@ pub mod tests {
     use super::*;
 
     macro_rules! cache {
-        ($n:expr) => {
+        ($n:expr_2021) => {
             CacheName::new($n.to_string()).unwrap()
         };
     }

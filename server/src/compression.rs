@@ -59,7 +59,7 @@ impl CompressionStream {
     }
 
     /// Returns the stream of the compressed object.
-    pub fn stream(&mut self) -> &mut (impl AsyncRead + Unpin) {
+    pub fn stream(&mut self) -> &mut (impl AsyncRead + Unpin + use<>) {
         &mut self.stream
     }
 

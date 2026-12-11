@@ -29,8 +29,3 @@ See [Authentication with Tokens](concepts/security.md#authentication-with-tokens
 
 On two levels: whole NARs and chunks of NARs.
 See [Deduplication and Compression](concepts/deduplication.md).
-
-## What Happens If a Chunk Is Corrupt or Missing?
-
-NARs that contain it become unavailable until someone uploads the chunk again.
-See [Missing or Corrupt Chunks](concepts/deduplication.md#missing-or-corrupt-chunks).

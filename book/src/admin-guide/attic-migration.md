@@ -12,7 +12,12 @@ This guide explains how to migrate from Attic to Celler.
 
 ### Step 0: Back Up Your Database
 
-Before proceeding, make sure to backup your database.
+The migration should work for Attic databases up to Attic commit
+[12cbeca141f46e1ade76728bce8adc447f2166c6](https://github.com/zhaofengli/attic/commit/12cbeca141f46e1ade76728bce8adc447f2166c6).
+Afterwards, the database format diverged and the migration is not possible
+without manual intervention, which is out of scope of this migration guide.
+
+If you want to proceed, make sure to backup your database.
 
 ### Step 1: Adapt Server Configuration
 
@@ -23,7 +28,7 @@ Adapt your NixOS configuration to use Celler instead of Attic:
 
 JWT secrets are not configured via environment variables in Celler. Existing BASE64-encoded RS256 private keys have to be decoded via `base64 -d`. See [the deployment guide](deployment/nixos.md) for how to convert it to a public key and add it to the configuration.
 
-Similarly, HS256 keys can be decoded via `base64 -d` and passed to `services.cellerd.settings.jwt.hs256-secret-key` in the server config.
+Similarly, HS256 keys can be decoded via `base64 -d` and passed to `services.cellerd.settings.jwt.hs256-secret-key-file` in the server config.
 
 ### Step 2: Adapt Client Configuration
 

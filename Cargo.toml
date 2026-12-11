@@ -1,5 +1,5 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 
 members = [
 	"celler",
@@ -10,7 +10,7 @@ members = [
 
 [workspace.package]
 version = "1.0.0-rc.1"
-edition = "2021"
+edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/celler-cache/celler"
 homepage = "https://celler.x86.lol"

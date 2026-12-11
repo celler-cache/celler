@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Faster garbage collection on large databases thanks to new database indexes. Backported from Attic [PR #343](https://github.com/zhaofengli/attic/pull/343).
+- The code base moved to Rust Edition 2024.
+
+### Removed
+
+- Automatic recovery of missing chunks. Uploading a chunk again no longer repairs other NARs that use it. The corresponding database changes are not downgradable. Backported from Attic [PR #345](https://github.com/zhaofengli/attic/pull/345).
+
 ## [1.0.0-rc.1] - 2026-11-09
 
 First release candidate for Celler 1.0.0. Changes are relative to
