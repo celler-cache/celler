@@ -57,6 +57,7 @@ in
           ops = [
             postgresql
             sqlite-interactive
+            sea-orm-cli
           ];
 
           bench = [

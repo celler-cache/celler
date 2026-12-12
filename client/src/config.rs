@@ -148,13 +148,13 @@ impl DerefMut for Config {
 
 impl ConfigData {
     fn load_from_path(path: Option<&PathBuf>) -> Result<Self> {
-        if let Some(path) = path {
-            if path.exists() {
-                let contents = fs::read(path)?;
-                let s = std::str::from_utf8(&contents)?;
-                let data = toml::from_str(s)?;
-                return Ok(data);
-            }
+        if let Some(path) = path
+            && path.exists()
+        {
+            let contents = fs::read(path)?;
+            let s = std::str::from_utf8(&contents)?;
+            let data = toml::from_str(s)?;
+            return Ok(data);
         }
 
         Ok(ConfigData::default())

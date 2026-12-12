@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - SQLite performance settings (such as `synchronous=normal`) are now applied to every database connection, not only the first one. Previously, they were lost once that connection was replaced after 10–30 minutes. Thank you, [Rowan](https://github.com/celler-cache/celler/pull/127)!
+- All PostgreSQL installations now use the same database schema. Primary keys of databases created before Celler 1.0.0-rc.1 are converted from `bigserial` to identity columns ([#125](https://github.com/celler-cache/celler/issues/125)).
 
 ## [1.0.0-rc.1] - 2026-11-09
 
