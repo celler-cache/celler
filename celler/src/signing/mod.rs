@@ -254,14 +254,14 @@ fn decode_string<'s>(
     validate_name(name)?;
 
     // don't bother decoding base64 if the name doesn't match
-    if let Some(expected_name) = expected_name {
-        if expected_name != name {
-            return Err(Error::WrongKeyName {
-                our_name: expected_name.to_string(),
-                string_name: name.to_string(),
-            }
-            .into());
+    if let Some(expected_name) = expected_name
+        && expected_name != name
+    {
+        return Err(Error::WrongKeyName {
+            our_name: expected_name.to_string(),
+            string_name: name.to_string(),
         }
+        .into());
     }
 
     let bytes = BASE64_STANDARD
