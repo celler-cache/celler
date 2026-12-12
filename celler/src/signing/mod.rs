@@ -23,13 +23,13 @@
 
 use std::{convert::TryInto, str::FromStr};
 
-use serde::{de, ser, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de, ser};
 
-use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, DecodeError, Engine};
+use base64::{DecodeError, Engine, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use displaydoc::Display;
 use ed25519_compact::{Error as SignatureError, KeyPair, PublicKey, Signature};
 
-use crate::{error::CellerResult, CellerError};
+use crate::{CellerError, error::CellerResult};
 
 #[cfg(test)]
 mod tests;

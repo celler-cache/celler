@@ -5,10 +5,10 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use async_compression::Level as CompressionLevel;
 use celler_token::SignatureType;
-use serde::{de, Deserialize};
+use serde::{Deserialize, de};
 use xdg::BaseDirectories;
 
 use crate::access::{HS256Key, RS256PublicKey};
@@ -144,10 +144,14 @@ impl JWTConfig {
     fn validate(&self) -> Result<(), anyhow::Error> {
         // We could handle this more gracefully using a custom deserializer, but this is quite a lot of hassle.
         if self.rs256_public_key_file.is_none() && self.hs256_secret_key_file.is_none() {
-            bail!("No JWT signing configuration specified. Either rs256-public-key-file or hs256-secret-key-file must be set.");
+            bail!(
+                "No JWT signing configuration specified. Either rs256-public-key-file or hs256-secret-key-file must be set."
+            );
         }
         if self.rs256_public_key_file.is_some() && self.hs256_secret_key_file.is_some() {
-            bail!("Both rs256-public-key-file and hs256-secret-key-file are set. Only one can be set at a time.");
+            bail!(
+                "Both rs256-public-key-file and hs256-secret-key-file are set. Only one can be set at a time."
+            );
         }
         Ok(())
     }

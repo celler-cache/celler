@@ -11,21 +11,21 @@ use std::sync::Arc;
 
 use axum::http;
 use axum::{
+    Router,
     body::Body,
     extract::{Extension, Path},
     http::StatusCode,
     response::{IntoResponse, Redirect, Response},
     routing::get,
-    Router,
 };
-use futures::stream::BoxStream;
 use futures::TryStreamExt as _;
+use futures::stream::BoxStream;
 use serde::Serialize;
 use tokio_util::io::ReaderStream;
 use tracing::instrument;
 
-use crate::database::entity::chunk::ChunkModel;
 use crate::database::CellerDatabase;
+use crate::database::entity::chunk::ChunkModel;
 use crate::error::{ErrorKind, ServerResult};
 use crate::narinfo::NarInfo;
 use crate::nix_manifest;
@@ -203,6 +203,7 @@ async fn get_nar(
 
     req_state.set_public_cache(cache.is_public);
 
+    // TODO: Fully kill chunk recovery
     if chunks.iter().any(Option::is_none) {
         // at least one of the chunks is missing :(
         return Err(ErrorKind::IncompleteNar.into());

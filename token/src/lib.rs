@@ -96,7 +96,7 @@ pub use jwt_simple::{
     prelude::UnixTimeStamp,
 };
 use serde::{Deserialize, Serialize};
-use serde_with::{serde_as, BoolFromInt};
+use serde_with::{BoolFromInt, serde_as};
 
 use celler::cache::{CacheName, CacheNamePattern};
 
@@ -323,7 +323,7 @@ impl Token {
     }
 
     /// Returns the claims as a serializable value.
-    pub fn opaque_claims(&self) -> &impl Serialize {
+    pub fn opaque_claims(&self) -> &(impl Serialize + use<>) {
         &self.0
     }
 

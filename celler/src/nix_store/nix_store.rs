@@ -6,16 +6,16 @@ use std::str::FromStr as _;
 use std::sync::Arc;
 
 use bytes::Bytes;
-use futures::{stream, Stream, StreamExt};
+use futures::{Stream, StreamExt, stream};
 use nix_daemon::{Progress, Store};
 use tokio::net::UnixStream;
 use tokio::sync::Mutex;
 use tokio_util::io::ReaderStream;
 
-use super::{to_base_name, StorePath, ValidPathInfo};
+use super::{StorePath, ValidPathInfo, to_base_name};
+use crate::CellerError;
 use crate::error::CellerResult;
 use crate::hash::Hash;
-use crate::CellerError;
 
 /// High-level wrapper for the Unix Domain Socket Nix Store.
 pub struct NixStore {
@@ -99,10 +99,10 @@ impl NixStore {
     /// Creates a NAR archive from a path.
     ///
     /// This is akin to `nix-store --dump`.
-    pub fn nar_from_path(
+    pub fn nar_from_path<P: AsRef<StorePath>>(
         &self,
-        store_path: impl AsRef<StorePath>,
-    ) -> impl Stream<Item = CellerResult<Bytes>> + Unpin + Send {
+        store_path: P,
+    ) -> impl Stream<Item = CellerResult<Bytes>> + Unpin + Send + use<P> {
         let full_store_path = self.get_full_path(store_path);
         let full_store_path_str = full_store_path
             .to_str()

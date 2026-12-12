@@ -3,7 +3,7 @@ use super::*;
 use celler::cache::CacheName;
 
 macro_rules! cache {
-    ($n:expr) => {
+    ($n:expr_2021) => {
         CacheName::new($n.to_string()).unwrap()
     };
 }
@@ -153,8 +153,10 @@ KlT/lhD7VtbuWza0oVBfCifj2vvKjfgIz6qwRmTl/CJ9VuCGMB5Tnypiw8Khuz+H
         assert!(perm_team.require_delete().is_err());
         assert!(perm_team.require_create_cache().is_ok());
 
-        assert!(!decoded
-            .get_permission_for_cache(&cache! { "forbidden-cache" })
-            .can_discover());
+        assert!(
+            !decoded
+                .get_permission_for_cache(&cache! { "forbidden-cache" })
+                .can_discover()
+        );
     }
 }

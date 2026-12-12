@@ -5,13 +5,13 @@
 //! back with [`Config::save`].
 
 use std::collections::HashMap;
-use std::fs::{self, read_to_string, OpenOptions, Permissions};
+use std::fs::{self, OpenOptions, Permissions, read_to_string};
 use std::io::Write;
 use std::ops::{Deref, DerefMut};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::PathBuf;
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use xdg::BaseDirectories;
 

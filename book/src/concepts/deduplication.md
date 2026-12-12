@@ -65,7 +65,6 @@ NAR-level deduplication isn't affected.
 ## Missing or Corrupt Chunks
 
 If a chunk is deleted from the database, every NAR that uses it becomes unavailable and the server responds with an error (503).
-This fixes itself once someone uploads any NAR that contains the chunk again.
 
 At the moment, Celler can't detect on its own whether a chunk in the storage backend is corrupt or missing.
 Telling temporary storage errors apart from permanent ones is difficult.
