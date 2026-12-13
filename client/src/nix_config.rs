@@ -24,9 +24,6 @@ lazy_static! {
     };
 }
 
-/// The server of cache.nixos.org.
-const CACHE_NIXOS_ORG_SUBSTITUTER: &str = "https://cache.nixos.org";
-
 /// The public key of cache.nixos.org.
 const CACHE_NIXOS_ORG_KEY: &str = "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=";
 
@@ -98,12 +95,12 @@ impl NixConfig {
 
     /// Adds a new substituter.
     pub fn add_substituter(&mut self, substituter: &str) {
-        self.prepend_to_list("substituters", substituter, CACHE_NIXOS_ORG_SUBSTITUTER);
+        self.prepend_to_list("extra-substituters", substituter, None);
     }
 
     /// Adds a new trusted public key.
     pub fn add_trusted_public_key(&mut self, public_key: &str) {
-        self.prepend_to_list("trusted-public-keys", public_key, CACHE_NIXOS_ORG_KEY);
+        self.prepend_to_list("trusted-public-keys", public_key, Some(CACHE_NIXOS_ORG_KEY));
     }
 
     /// Sets the netrc-file config.
@@ -118,17 +115,20 @@ impl NixConfig {
         }
     }
 
-    fn prepend_to_list(&mut self, key: &str, value: &str, default_tail: &str) {
+    fn prepend_to_list(&mut self, key: &str, value: &str, default_tail: Option<&str>) {
         if let Some(kv) = self.find_key(key) {
             if let Line::KV { value: list, .. } = kv {
-                if !list.split(' ').any(|el| el == value) {
+                if !list.split_whitespace().any(|el| el == value) {
                     *list = format!("{value} {list}");
                 }
                 return;
             }
             unreachable!();
         } else {
-            let list = format!("{value} {default_tail}");
+            let list = match default_tail {
+                Some(tail) => format!("{value} {tail}"),
+                None => value.to_string(),
+            };
             self.lines.push(Line::kv(key.to_string(), list));
         }
     }
@@ -215,6 +215,62 @@ impl Line {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn config_from_lines(lines: &[&str]) -> NixConfig {
+        NixConfig {
+            path: None,
+            lines: lines
+                .iter()
+                .map(|l| Line::from_str(l).unwrap())
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn test_add_substituter_creates_extra_substituters() {
+        let mut config = config_from_lines(&[]);
+        config.add_substituter("https://cache.example.com");
+
+        assert_eq!(
+            config.to_string(),
+            "extra-substituters = https://cache.example.com\n"
+        );
+    }
+
+    #[test]
+    fn test_add_substituter_preserves_existing_substituters() {
+        let mut config = config_from_lines(&["substituters = https://example.org"]);
+        config.add_substituter("https://cache.example.com");
+
+        assert_eq!(
+            config.to_string(),
+            "substituters = https://example.org\nextra-substituters = https://cache.example.com\n"
+        );
+    }
+
+    #[test]
+    fn test_add_substituter_prepends_to_existing_extra_substituters() {
+        let mut config =
+            config_from_lines(&["extra-substituters = https://other.example.com"]);
+        config.add_substituter("https://cache.example.com");
+
+        assert_eq!(
+            config.to_string(),
+            "extra-substituters = https://cache.example.com https://other.example.com\n"
+        );
+    }
+
+    #[test]
+    fn test_add_substituter_does_not_duplicate() {
+        let mut config =
+            config_from_lines(&["extra-substituters = https://cache.example.com"]);
+        config.add_substituter("https://cache.example.com");
+
+        assert_eq!(
+            config.to_string(),
+            "extra-substituters = https://cache.example.com\n"
+        );
+    }
 
     #[test]
     fn test_nix_config_parse_line() {
