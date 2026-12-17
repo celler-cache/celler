@@ -2,6 +2,11 @@
 //!
 //! We automatically edit the user's `nix.conf` to add new
 //! binary caches while trying to keep the formatting intact.
+//!
+//! The parsing of nix.conf differs slightly from Nix. For example, we split
+//! values on any Unicode whitespace, while Nix only splits on ASCII whitespace.
+//! In practice, this should make no difference. Also we do not consider
+//! nix.conf hostile input.
 
 use std::{
     io::ErrorKind,
