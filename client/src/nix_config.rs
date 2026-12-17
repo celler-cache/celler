@@ -137,6 +137,7 @@ impl NixConfig {
         }
     }
 
+    /// Returns the _first_ matching key for editing.
     fn find_key(&mut self, key: &str) -> Option<&mut Line> {
         self.lines.iter_mut().find(|l| {
             if let Line::KV { key: k, .. } = l {
@@ -144,6 +145,20 @@ impl NixConfig {
             } else {
                 false
             }
+        })
+    }
+
+    /// Finds the value of the _last_ line with the given name. Just as Nix
+    /// would.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        assert!(
+            !key.starts_with("extra-"),
+            "extra-* statements need to be merged, but we don't handle this case yet."
+        );
+
+        self.lines.iter().rev().find_map(|l| match l {
+            Line::KV { key: k, value, .. } if k == key => Some(value.trim_end()),
+            _ => None,
         })
     }
 }
@@ -225,6 +240,25 @@ mod tests {
             path: None,
             lines: Line::from_lines(config_str)?,
         })
+    }
+
+    #[test]
+    fn test_get_config_values() {
+        let config = config_from_str(
+            "
+            # A Comment
+            substituters = https://example.com
+            duplicated = first
+            duplicated = second
+            comment =  value  # comment
+ ",
+        )
+        .unwrap();
+
+        assert_eq!(config.get("no-such-key"), None);
+        assert_eq!(config.get("substituters"), Some("https://example.com"));
+        assert_eq!(config.get("duplicated"), Some("second"));
+        assert_eq!(config.get("comment"), Some("value"));
     }
 
     #[test]
