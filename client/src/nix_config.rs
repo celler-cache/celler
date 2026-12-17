@@ -104,12 +104,12 @@ impl NixConfig {
 
     /// Adds a new substituter.
     pub fn add_substituter(&mut self, substituter: &str) {
-        self.prepend_to_list("extra-substituters", substituter, None);
+        self.prepend_to_list("extra-substituters", substituter);
     }
 
     /// Adds a new trusted public key.
     pub fn add_trusted_public_key(&mut self, public_key: &str) {
-        self.prepend_to_list("extra-trusted-public-keys", public_key, None);
+        self.prepend_to_list("extra-trusted-public-keys", public_key);
     }
 
     /// Sets the netrc-file config.
@@ -124,7 +124,7 @@ impl NixConfig {
         }
     }
 
-    fn prepend_to_list(&mut self, key: &str, value: &str, default_tail: Option<&str>) {
+    fn prepend_to_list(&mut self, key: &str, value: &str) {
         if let Some(kv) = self.find_key(key) {
             if let Line::KV { value: list, .. } = kv {
                 if !list.split_whitespace().any(|el| el == value) {
@@ -134,11 +134,8 @@ impl NixConfig {
             }
             unreachable!();
         } else {
-            let list = match default_tail {
-                Some(tail) => format!("{value} {tail}"),
-                None => value.to_string(),
-            };
-            self.lines.push(Line::kv(key.to_string(), list));
+            self.lines
+                .push(Line::kv(key.to_string(), value.to_string()));
         }
     }
 
