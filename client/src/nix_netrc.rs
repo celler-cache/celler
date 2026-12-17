@@ -24,7 +24,7 @@ const FILE_MODE: u32 = 0o600;
 #[derive(Debug)]
 pub struct NixNetrc {
     /// Path to write the modified netrc back to.
-    path: Option<PathBuf>,
+    path: PathBuf,
 
     /// Machines in the netrc file.
     machines: HashMap<String, Machine>,
@@ -59,42 +59,38 @@ impl NixNetrc {
         }?;
 
         Ok(Self {
-            path: Some(path.into()),
+            path: path.into(),
             machines,
         })
     }
 
     /// Returns the path to the netrc file.
-    pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     /// Saves the modified configuration file.
     pub async fn save(&self) -> Result<()> {
-        if let Some(path) = &self.path {
-            let mut content = String::new();
-            serialize_machines(&mut content, &self.machines)?;
+        let mut content = String::new();
+        serialize_machines(&mut content, &self.machines)?;
 
-            // This isn't atomic, so some other process might chmod it
-            // to something else before we write. We don't handle this case.
-            if path.exists() {
-                let permissions = Permissions::from_mode(FILE_MODE);
-                fs::set_permissions(path, permissions).await?;
-            }
-
-            let mut file = OpenOptions::new()
-                .create(true)
-                .truncate(true)
-                .write(true)
-                .mode(FILE_MODE)
-                .open(path)
-                .await?;
-
-            file.write_all(content.as_bytes()).await?;
-            Ok(())
-        } else {
-            Err(anyhow!("Don't know how to save the netrc"))
+        // This isn't atomic, so some other process might chmod it
+        // to something else before we write. We don't handle this case.
+        if self.path.exists() {
+            let permissions = Permissions::from_mode(FILE_MODE);
+            fs::set_permissions(&self.path, permissions).await?;
         }
+
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(FILE_MODE)
+            .open(&self.path)
+            .await?;
+
+        file.write_all(content.as_bytes()).await?;
+        Ok(())
     }
 
     /// Adds a token as a password.

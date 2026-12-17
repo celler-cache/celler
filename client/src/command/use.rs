@@ -1,4 +1,6 @@
-use anyhow::{Result, anyhow};
+use std::path::Path;
+
+use anyhow::{Result, anyhow, ensure};
 use clap::Parser;
 use reqwest::Url;
 
@@ -55,17 +57,29 @@ pub async fn run(opts: Opts) -> Result<()> {
     if let Some(token) = server.token()? {
         eprintln!("+ Access Token");
 
-        let mut nix_netrc = NixNetrc::load().await?;
+        let mut nix_netrc = if let Some(netrc_file) = nix_config.get("netrc-file") {
+            let netrc_file = Path::new(netrc_file);
+
+            ensure!(
+                netrc_file.is_absolute(),
+                "netrc-file in nix.conf must be an absolute path"
+            );
+
+            NixNetrc::load_from(netrc_file).await?
+        } else {
+            let nix_netrc = NixNetrc::load().await?;
+
+            let netrc_path = nix_netrc.path().to_str().unwrap();
+            nix_config.set_netrc_file(netrc_path);
+            nix_netrc
+        };
+
         let host = Url::parse(&substituter)?
             .host()
             .map(|h| h.to_string())
             .unwrap();
         nix_netrc.add_token(host, token.to_string());
         nix_netrc.save().await?;
-
-        let netrc_path = nix_netrc.path().unwrap().to_str().unwrap();
-
-        nix_config.set_netrc_file(netrc_path);
     }
 
     nix_config.save().await?;
