@@ -2,10 +2,19 @@
 //!
 //! We automatically edit the user's `nix.conf` to add new
 //! binary caches while trying to keep the formatting intact.
+//!
+//! The parsing of nix.conf differs slightly from Nix. For example, we split
+//! values on any Unicode whitespace, while Nix only splits on ASCII whitespace.
+//! In practice, this should make no difference. Also we do not consider
+//! nix.conf hostile input.
 
-use std::{path::PathBuf, str::FromStr};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    str::FromStr,
+};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use lazy_static::lazy_static;
 use regex::Regex;
 use tokio::fs;
@@ -23,12 +32,6 @@ lazy_static! {
         Regex::new(r"^(?P<whitespace_s>\s*)(?P<key>[^\s]+)(?P<whitespace_l>\s+)=(?P<whitespace_r>\s+)(?P<value>[^#]+)(?P<comment>#.*)?$").unwrap()
     };
 }
-
-/// The server of cache.nixos.org.
-const CACHE_NIXOS_ORG_SUBSTITUTER: &str = "https://cache.nixos.org";
-
-/// The public key of cache.nixos.org.
-const CACHE_NIXOS_ORG_KEY: &str = "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=";
 
 #[derive(Debug)]
 pub struct NixConfig {
@@ -70,18 +73,21 @@ impl std::fmt::Display for NixConfig {
 
 impl NixConfig {
     pub async fn load() -> Result<Self> {
-        let nix_base = BaseDirectories::with_prefix("nix");
-        let path = nix_base.place_config_file("nix.conf")?;
+        Self::load_from(BaseDirectories::with_prefix("nix").place_config_file("nix.conf")?).await
+    }
 
-        let lines = if path.exists() {
-            let content = fs::read_to_string(&path).await?;
-            Line::from_lines(&content)?
-        } else {
-            Vec::new()
-        };
+    pub async fn load_from(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+
+        let lines = match fs::read_to_string(path).await {
+            Ok(content) => Line::from_lines(&content)
+                .with_context(|| format!("Failed to parse {}", path.display())),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e).with_context(|| format!("Failed to read {}", path.display())),
+        }?;
 
         Ok(Self {
-            path: Some(path),
+            path: Some(path.into()),
             lines,
         })
     }
@@ -98,12 +104,12 @@ impl NixConfig {
 
     /// Adds a new substituter.
     pub fn add_substituter(&mut self, substituter: &str) {
-        self.prepend_to_list("substituters", substituter, CACHE_NIXOS_ORG_SUBSTITUTER);
+        self.prepend_to_list("extra-substituters", substituter);
     }
 
     /// Adds a new trusted public key.
     pub fn add_trusted_public_key(&mut self, public_key: &str) {
-        self.prepend_to_list("trusted-public-keys", public_key, CACHE_NIXOS_ORG_KEY);
+        self.prepend_to_list("extra-trusted-public-keys", public_key);
     }
 
     /// Sets the netrc-file config.
@@ -118,21 +124,22 @@ impl NixConfig {
         }
     }
 
-    fn prepend_to_list(&mut self, key: &str, value: &str, default_tail: &str) {
+    fn prepend_to_list(&mut self, key: &str, value: &str) {
         if let Some(kv) = self.find_key(key) {
             if let Line::KV { value: list, .. } = kv {
-                if !list.split(' ').any(|el| el == value) {
+                if !list.split_whitespace().any(|el| el == value) {
                     *list = format!("{value} {list}");
                 }
                 return;
             }
             unreachable!();
         } else {
-            let list = format!("{value} {default_tail}");
-            self.lines.push(Line::kv(key.to_string(), list));
+            self.lines
+                .push(Line::kv(key.to_string(), value.to_string()));
         }
     }
 
+    /// Returns the _first_ matching key for editing.
     fn find_key(&mut self, key: &str) -> Option<&mut Line> {
         self.lines.iter_mut().find(|l| {
             if let Line::KV { key: k, .. } = l {
@@ -140,6 +147,20 @@ impl NixConfig {
             } else {
                 false
             }
+        })
+    }
+
+    /// Finds the value of the _last_ line with the given name. Just as Nix
+    /// would.
+    pub fn get(&self, key: &str) -> Option<&str> {
+        assert!(
+            !key.starts_with("extra-"),
+            "extra-* statements need to be merged, but we don't handle this case yet."
+        );
+
+        self.lines.iter().rev().find_map(|l| match l {
+            Line::KV { key: k, value, .. } if k == key => Some(value.trim_end()),
+            _ => None,
         })
     }
 }
@@ -215,6 +236,69 @@ impl Line {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn config_from_str(config_str: &str) -> Result<NixConfig> {
+        Ok(NixConfig {
+            path: None,
+            lines: Line::from_lines(config_str)?,
+        })
+    }
+
+    #[test]
+    fn test_get_config_values() {
+        let config = config_from_str(
+            "
+            # A Comment
+            substituters = https://example.com
+            duplicated = first
+            duplicated = second
+            comment =  value  # comment
+ ",
+        )
+        .unwrap();
+
+        assert_eq!(config.get("no-such-key"), None);
+        assert_eq!(config.get("substituters"), Some("https://example.com"));
+        assert_eq!(config.get("duplicated"), Some("second"));
+        assert_eq!(config.get("comment"), Some("value"));
+    }
+
+    #[test]
+    fn test_add_substituter_and_public_key() {
+        let mut config = config_from_str("
+            # A Comment
+            substituters = https://example.com
+            extra-substituters = https://cache.example.com
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+            extra-trusted-public-keys = cache.example.com-1:7NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+").unwrap();
+
+        config.add_substituter("https://cache2.example.com");
+        config.add_trusted_public_key(
+            "cache2.example.com-1:8NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=",
+        );
+
+        assert_eq!(
+            config.to_string(), "
+            # A Comment
+            substituters = https://example.com
+            extra-substituters = https://cache2.example.com https://cache.example.com
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+            extra-trusted-public-keys = cache2.example.com-1:8NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= cache.example.com-1:7NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+"
+        );
+    }
+
+    #[test]
+    fn test_add_substituter_does_not_duplicate() {
+        let mut config = config_from_str("extra-substituters = https://cache.example.com").unwrap();
+        config.add_substituter("https://cache.example.com");
+
+        assert_eq!(
+            config.to_string(),
+            "extra-substituters = https://cache.example.com\n"
+        );
+    }
 
     #[test]
     fn test_nix_config_parse_line() {

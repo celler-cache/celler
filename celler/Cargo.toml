@@ -20,12 +20,12 @@ regex.workspace = true
 serde.workspace = true
 serde_with.workspace = true
 sha2.workspace = true
+tempfile.workspace = true
 
 ed25519-compact = "2.2.0"
 fastcdc = "5.0.0"
 nix-base32 = "0.2.0"
 pin-project = "1.1.10"
-tempfile = "3"
 wildmatch = "2.4.0"
 nix-daemon = { git = "https://github.com/celler-cache/gorgon.git", branch = "celler" }
 
