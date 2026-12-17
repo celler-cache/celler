@@ -245,6 +245,28 @@ in
           client.succeed(f"nix-store -r {test_file}")
           client.succeed(f"grep hello {test_file}")
 
+      with subtest("Check that celler use keeps an existing netrc-file"):
+          client.succeed("printf '%s\\n' '# hand-written comment' 'netrc-file = /root/other-netrc' > /root/.config/nix/nix.conf")
+          client.succeed("printf '%s\\n' 'machine other.example.com' 'password other-secret' > /root/other-netrc")
+          client.succeed("rm -f /root/.config/nix/netrc")
+
+          client.succeed("celler use readonly:test")
+
+          nix_conf = client.succeed("cat /root/.config/nix/nix.conf")
+          assert "# hand-written comment" in nix_conf, nix_conf
+          assert nix_conf.count("netrc-file") == 1, nix_conf
+          assert "netrc-file = /root/other-netrc" in nix_conf, nix_conf
+
+          other_netrc = client.succeed("cat /root/other-netrc")
+          assert "machine other.example.com" in other_netrc, other_netrc
+          assert "password other-secret" in other_netrc, other_netrc
+          assert "machine server" in other_netrc, other_netrc
+          client.fail("test -e /root/.config/nix/netrc")
+
+          # Refetch file from the cache to prove that the secret is actually read.
+          client.succeed(f"nix-store --delete {test_file}")
+          client.succeed(f"nix-store -r {test_file}")
+
       with subtest("Check that we cannot push without required permissions"):
           client.fail(f"celler push readonly:test {test_file}")
           client.fail(f"celler push anon:test {test_file} 2>&1")
