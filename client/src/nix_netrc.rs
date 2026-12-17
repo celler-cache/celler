@@ -80,7 +80,7 @@ impl NixNetrc {
 
             let mut file = OpenOptions::new()
                 .create(true)
-                .truncate(false)
+                .truncate(true)
                 .write(true)
                 .mode(FILE_MODE)
                 .open(path)

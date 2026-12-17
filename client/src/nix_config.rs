@@ -3,9 +3,9 @@
 //! We automatically edit the user's `nix.conf` to add new
 //! binary caches while trying to keep the formatting intact.
 
-use std::{path::PathBuf, str::FromStr};
+use std::{io::ErrorKind, path::PathBuf, str::FromStr};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use lazy_static::lazy_static;
 use regex::Regex;
 use tokio::fs;
@@ -67,12 +67,11 @@ impl NixConfig {
         let nix_base = BaseDirectories::with_prefix("nix");
         let path = nix_base.place_config_file("nix.conf")?;
 
-        let lines = if path.exists() {
-            let content = fs::read_to_string(&path).await?;
-            Line::from_lines(&content)?
-        } else {
-            Vec::new()
-        };
+        let lines = match fs::read_to_string(&path).await {
+            Ok(content) => Line::from_lines(&content).context("Failed to parse nix.conf"),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e).context("Failed to read nix.conf"),
+        }?;
 
         Ok(Self {
             path: Some(path),
