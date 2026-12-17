@@ -213,54 +213,42 @@ impl Line {
 mod tests {
     use super::*;
 
-    fn config_from_lines(lines: &[&str]) -> NixConfig {
-        NixConfig {
+    fn config_from_str(config_str: &str) -> Result<NixConfig> {
+        Ok(NixConfig {
             path: None,
-            lines: lines
-                .iter()
-                .map(|l| Line::from_str(l).unwrap())
-                .collect(),
-        }
+            lines: Line::from_lines(config_str)?,
+        })
     }
 
     #[test]
-    fn test_add_substituter_creates_extra_substituters() {
-        let mut config = config_from_lines(&[]);
-        config.add_substituter("https://cache.example.com");
+    fn test_add_substituter_and_public_key() {
+        let mut config = config_from_str("
+            # A Comment
+            substituters = https://example.com
+            extra-substituters = https://cache.example.com
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+            extra-trusted-public-keys = cache.example.com-1:7NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+").unwrap();
 
-        assert_eq!(
-            config.to_string(),
-            "extra-substituters = https://cache.example.com\n"
+        config.add_substituter("https://cache2.example.com");
+        config.add_trusted_public_key(
+            "cache2.example.com-1:8NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=",
         );
-    }
-
-    #[test]
-    fn test_add_substituter_preserves_existing_substituters() {
-        let mut config = config_from_lines(&["substituters = https://example.org"]);
-        config.add_substituter("https://cache.example.com");
 
         assert_eq!(
-            config.to_string(),
-            "substituters = https://example.org\nextra-substituters = https://cache.example.com\n"
-        );
-    }
-
-    #[test]
-    fn test_add_substituter_prepends_to_existing_extra_substituters() {
-        let mut config =
-            config_from_lines(&["extra-substituters = https://other.example.com"]);
-        config.add_substituter("https://cache.example.com");
-
-        assert_eq!(
-            config.to_string(),
-            "extra-substituters = https://cache.example.com https://other.example.com\n"
+            config.to_string(), "
+            # A Comment
+            substituters = https://example.com
+            extra-substituters = https://cache2.example.com https://cache.example.com
+            trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+            extra-trusted-public-keys = cache2.example.com-1:8NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= cache.example.com-1:7NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+"
         );
     }
 
     #[test]
     fn test_add_substituter_does_not_duplicate() {
-        let mut config =
-            config_from_lines(&["extra-substituters = https://cache.example.com"]);
+        let mut config = config_from_str("extra-substituters = https://cache.example.com").unwrap();
         config.add_substituter("https://cache.example.com");
 
         assert_eq!(
