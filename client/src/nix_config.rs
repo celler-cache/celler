@@ -3,7 +3,11 @@
 //! We automatically edit the user's `nix.conf` to add new
 //! binary caches while trying to keep the formatting intact.
 
-use std::{io::ErrorKind, path::PathBuf, str::FromStr};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    str::FromStr,
+};
 
 use anyhow::{Context, Result, anyhow};
 use lazy_static::lazy_static;
@@ -64,17 +68,21 @@ impl std::fmt::Display for NixConfig {
 
 impl NixConfig {
     pub async fn load() -> Result<Self> {
-        let nix_base = BaseDirectories::with_prefix("nix");
-        let path = nix_base.place_config_file("nix.conf")?;
+        Self::load_from(BaseDirectories::with_prefix("nix").place_config_file("nix.conf")?).await
+    }
 
-        let lines = match fs::read_to_string(&path).await {
-            Ok(content) => Line::from_lines(&content).context("Failed to parse nix.conf"),
+    pub async fn load_from(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+
+        let lines = match fs::read_to_string(path).await {
+            Ok(content) => Line::from_lines(&content)
+                .with_context(|| format!("Failed to parse {}", path.display())),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-            Err(e) => Err(e).context("Failed to read nix.conf"),
+            Err(e) => Err(e).with_context(|| format!("Failed to read {}", path.display())),
         }?;
 
         Ok(Self {
-            path: Some(path),
+            path: Some(path.into()),
             lines,
         })
     }

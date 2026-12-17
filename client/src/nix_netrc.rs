@@ -9,10 +9,11 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::fs::Permissions;
+use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use tokio::fs::{self, OpenOptions};
 use tokio::io::AsyncWriteExt;
 use xdg::BaseDirectories;
@@ -44,18 +45,21 @@ struct Machine {
 
 impl NixNetrc {
     pub async fn load() -> Result<Self> {
-        let nix_base = BaseDirectories::with_prefix("nix");
-        let path = nix_base.place_config_file("netrc")?;
+        Self::load_from(BaseDirectories::with_prefix("nix").place_config_file("netrc")?).await
+    }
 
-        let machines = if path.exists() {
-            let content = fs::read_to_string(&path).await?;
-            parse_machines(&content)?
-        } else {
-            HashMap::new()
-        };
+    pub async fn load_from(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+
+        let machines = match fs::read_to_string(path).await {
+            Ok(content) => parse_machines(&content)
+                .with_context(|| format!("Failed to parse netrc file {}", path.display())),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(HashMap::new()),
+            Err(e) => Err(e).with_context(|| format!("Failed to read {}", path.display())),
+        }?;
 
         Ok(Self {
-            path: Some(path),
+            path: Some(path.into()),
             machines,
         })
     }
