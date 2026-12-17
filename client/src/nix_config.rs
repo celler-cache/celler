@@ -24,9 +24,6 @@ lazy_static! {
     };
 }
 
-/// The public key of cache.nixos.org.
-const CACHE_NIXOS_ORG_KEY: &str = "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=";
-
 #[derive(Debug)]
 pub struct NixConfig {
     /// Path to write the modified configuration back to.
@@ -100,7 +97,7 @@ impl NixConfig {
 
     /// Adds a new trusted public key.
     pub fn add_trusted_public_key(&mut self, public_key: &str) {
-        self.prepend_to_list("trusted-public-keys", public_key, Some(CACHE_NIXOS_ORG_KEY));
+        self.prepend_to_list("extra-trusted-public-keys", public_key, None);
     }
 
     /// Sets the netrc-file config.
