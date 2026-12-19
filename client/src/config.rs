@@ -46,6 +46,16 @@ pub struct ConfigData {
     #[serde(default = "HashMap::new")]
     #[serde(skip_serializing_if = "HashMap::is_empty")]
     pub servers: HashMap<ServerName, ServerConfig>,
+
+    /// Endpoint supplied on the command line or via `CELLER_ENDPOINT`.
+    /// Overrides the configured endpoint and is never saved to disk.
+    #[serde(skip)]
+    pub endpoint_override: Option<String>,
+
+    /// Token supplied on the command line or via `CELLER_TOKEN`.
+    /// Overrides the configured token and is never saved to disk.
+    #[serde(skip)]
+    pub token_override: Option<String>,
 }
 
 /// Configuration of a server.
@@ -100,6 +110,21 @@ impl Config {
         let data = ConfigData::load_from_path(path.as_ref())?;
 
         Ok(Self { data, path })
+    }
+
+    /// Loads the configuration, applying endpoint/token overrides from
+    /// the command line or the environment on top of the file.
+    ///
+    /// Overrides are kept in memory only. They are never written to
+    /// the configuration file by [`Config::save`].
+    pub fn load_with_overrides(endpoint: Option<String>, token: Option<String>) -> Result<Self> {
+        let mut config = Self::load()?;
+        // Treat empty values (e.g. an empty CELLER_ENDPOINT in the
+        // environment) as unset, so the config file is used instead
+        // of failing with an invalid endpoint or token.
+        config.endpoint_override = endpoint.filter(|s| !s.trim().is_empty());
+        config.token_override = token.filter(|s| !s.trim().is_empty());
+        Ok(config)
     }
 
     /// Saves the configuration back to the system.
@@ -176,23 +201,61 @@ impl ConfigData {
         }
     }
 
-    pub fn resolve_cache<'a>(
-        &'a self,
-        r: &'a CacheRef,
-    ) -> Result<(&'a ServerName, &'a ServerConfig, &'a CacheName)> {
-        match r {
-            CacheRef::DefaultServer(cache) => {
-                let (name, config) = self.default_server()?;
-                Ok((name, config, cache))
-            }
-            CacheRef::ServerQualified(server, cache) => {
-                let config = self
-                    .servers
-                    .get(server)
-                    .ok_or_else(|| anyhow!("Server \"{}\" does not exist", server.as_str()))?;
-                Ok((server, config, cache))
-            }
+    /// Resolves a cache reference to its server configuration.
+    ///
+    /// The returned configuration is owned because an endpoint
+    /// override can describe a server that is not in the
+    /// configuration file at all. Overrides take precedence over
+    /// the configuration file:
+    ///
+    /// - An endpoint override replaces the endpoint of the resolved
+    ///   server. If the named server is not configured, the
+    ///   override itself defines it, so no configuration file (and
+    ///   no prior `celler login`) is needed.
+    /// - A token override replaces the resolved server's token.
+    ///   Without an endpoint override the server must still exist
+    ///   in the configuration file.
+    pub fn resolve_cache(&self, r: &CacheRef) -> Result<(ServerName, ServerConfig, CacheName)> {
+        let (cache, mut server_config, server_name) = match r {
+            CacheRef::DefaultServer(cache) => match self.default_server() {
+                Ok((name, config)) => (cache, config.clone(), name.clone()),
+                Err(_) if self.endpoint_override.is_some() => {
+                    let config = ServerConfig {
+                        endpoint: self.endpoint_override.clone().unwrap(),
+                        token: None,
+                    };
+                    // The name is only used in messages to the user;
+                    // no server of this name needs to be configured.
+                    (cache, config, "default".parse()?)
+                }
+                Err(e) => return Err(e),
+            },
+            CacheRef::ServerQualified(server, cache) => match self.servers.get(server) {
+                Some(config) => (cache, config.clone(), server.clone()),
+                None if self.endpoint_override.is_some() => {
+                    let config = ServerConfig {
+                        endpoint: self.endpoint_override.clone().unwrap(),
+                        token: None,
+                    };
+                    (cache, config, server.clone())
+                }
+                None => {
+                    return Err(anyhow!("Server \"{}\" does not exist", server.as_str()));
+                }
+            },
+        };
+
+        if let Some(endpoint) = &self.endpoint_override {
+            server_config.endpoint = endpoint.clone();
         }
+
+        if let Some(token) = &self.token_override {
+            server_config.token = Some(ServerTokenConfig::Raw {
+                token: token.clone(),
+            });
+        }
+
+        Ok((server_name, server_config, cache.clone()))
     }
 }
 
@@ -201,4 +264,112 @@ fn get_config_path() -> Result<PathBuf> {
     let config_path = xdg_dirs.place_config_file("config.toml")?;
 
     Ok(config_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn configured() -> ConfigData {
+        let mut servers = HashMap::new();
+        servers.insert(
+            "srv".parse().unwrap(),
+            ServerConfig {
+                endpoint: "http://configured.example.com".to_owned(),
+                token: Some(ServerTokenConfig::Raw {
+                    token: "configured-token".to_owned(),
+                }),
+            },
+        );
+        ConfigData {
+            default_server: Some("srv".parse().unwrap()),
+            servers,
+            endpoint_override: None,
+            token_override: None,
+        }
+    }
+
+    fn bare_cache() -> CacheRef {
+        CacheRef::DefaultServer(CacheName::new("foo".to_owned()).unwrap())
+    }
+
+    fn qualified_cache() -> CacheRef {
+        CacheRef::ServerQualified(
+            "srv".parse().unwrap(),
+            CacheName::new("foo".to_owned()).unwrap(),
+        )
+    }
+
+    #[test]
+    fn endpoint_and_token_overrides_work_without_a_config_file() {
+        let data = ConfigData {
+            endpoint_override: Some("http://override.example.com".to_owned()),
+            token_override: Some("override-token".to_owned()),
+            ..Default::default()
+        };
+
+        let (name, config, cache) = data.resolve_cache(&bare_cache()).unwrap();
+        assert_eq!(name.as_str(), "default");
+        assert_eq!(config.endpoint, "http://override.example.com");
+        assert_eq!(config.token().unwrap().as_deref(), Some("override-token"));
+        assert_eq!(cache.as_str(), "foo");
+    }
+
+    #[test]
+    fn endpoint_override_defines_an_unconfigured_qualified_server() {
+        let data = ConfigData {
+            endpoint_override: Some("http://override.example.com".to_owned()),
+            ..Default::default()
+        };
+
+        let (name, config, _) = data.resolve_cache(&qualified_cache()).unwrap();
+        assert_eq!(name.as_str(), "srv");
+        assert_eq!(config.endpoint, "http://override.example.com");
+        assert_eq!(config.token().unwrap(), None);
+    }
+
+    #[test]
+    fn overrides_take_precedence_over_the_config_file() {
+        let mut data = configured();
+        data.endpoint_override = Some("http://override.example.com".to_owned());
+        data.token_override = Some("override-token".to_owned());
+
+        let (name, config, _) = data.resolve_cache(&bare_cache()).unwrap();
+        assert_eq!(name.as_str(), "srv");
+        assert_eq!(config.endpoint, "http://override.example.com");
+        assert_eq!(config.token().unwrap().as_deref(), Some("override-token"));
+    }
+
+    #[test]
+    fn endpoint_override_keeps_the_configured_token() {
+        let mut data = configured();
+        data.endpoint_override = Some("http://override.example.com".to_owned());
+
+        let (_, config, _) = data.resolve_cache(&qualified_cache()).unwrap();
+        assert_eq!(config.endpoint, "http://override.example.com");
+        assert_eq!(config.token().unwrap().as_deref(), Some("configured-token"));
+    }
+
+    #[test]
+    fn token_override_alone_still_requires_a_configured_server() {
+        let data = ConfigData {
+            token_override: Some("override-token".to_owned()),
+            ..Default::default()
+        };
+
+        assert!(data.resolve_cache(&bare_cache()).is_err());
+        assert!(data.resolve_cache(&qualified_cache()).is_err());
+    }
+
+    #[test]
+    fn overrides_are_not_serialized_to_the_config_file() {
+        let mut data = configured();
+        data.endpoint_override = Some("http://override.example.com".to_owned());
+        data.token_override = Some("override-token".to_owned());
+
+        let serialized = toml::to_string(&data).unwrap();
+        assert!(!serialized.contains("override.example.com"));
+        assert!(!serialized.contains("override-token"));
+        assert!(serialized.contains("configured-token"));
+    }
 }

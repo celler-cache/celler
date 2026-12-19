@@ -47,7 +47,7 @@ pub async fn run(opts: Opts) -> Result<()> {
         return Err(anyhow!("The number of jobs cannot be 0"));
     }
 
-    let config = Config::load()?;
+    let config = Config::load_with_overrides(opts.endpoint.clone(), opts.token.clone())?;
 
     let store = Arc::new(NixStore::connect().await?);
     let store_dir = store.store_dir().to_owned();
@@ -56,7 +56,7 @@ pub async fn run(opts: Opts) -> Result<()> {
     let mut api = ApiClient::from_server_config(server.clone())?;
 
     // Confirm remote cache validity, query cache config
-    let cache_config = api.get_cache_config(cache).await?;
+    let cache_config = api.get_cache_config(&cache).await?;
 
     if let Some(api_endpoint) = &cache_config.api_endpoint {
         // Use delegated API endpoint

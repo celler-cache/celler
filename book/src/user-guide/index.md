@@ -16,6 +16,36 @@ To select the `foo` cache from server `central`, use one of the following:
 
 To configure the default server, set `default-server` in `~/.config/celler/config.toml`.
 
+### Without a Config File
+
+You do not need a config file, or a prior `celler login`, to use the client.
+The global `--endpoint` and `--token` options override the config file.
+Each option can also be set with an environment variable:
+`CELLER_ENDPOINT` for `--endpoint` and `CELLER_TOKEN` for `--token`.
+Command line values take precedence over environment variables, which
+take precedence over the config file.
+
+For example:
+
+```console
+$ CELLER_ENDPOINT=https://celler.domain.tld/ CELLER_TOKEN=eyJ... celler cache create foo
+```
+
+```console
+$ celler --endpoint https://celler.domain.tld/ cache create foo
+```
+
+In the second example, the token comes from `CELLER_TOKEN`.
+If only an endpoint is given, the token configured for that server in
+the config file is still used when there is one.
+
+This makes it easy to wrap `celler` in a script that gets the token
+from a password manager or an encrypted file and passes it through
+the environment, without storing it in the config file.
+
+Prefer `CELLER_TOKEN` over `--token`, because command line arguments
+can be visible to other processes on the system.
+
 ## Enabling a Cache
 
 To configure Nix to automatically use cache `foo`:
