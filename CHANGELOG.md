@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Faster garbage collection on large databases thanks to new database indexes. Backported from Attic [PR #343](https://github.com/zhaofengli/attic/pull/343).
 - The code base moved to Rust Edition 2024.
+- `celler use` now adds the cache to `extra-substituters` and `extra-trusted-public-keys` in `nix.conf`, so it no longer overrides existing `substituters` and `trusted-public-keys` settings. Thank you, [flaviomartil](https://github.com/celler-cache/celler/pull/124)!
 
 ### Removed
 
@@ -20,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - SQLite performance settings (such as `synchronous=normal`) are now applied to every database connection, not only the first one. Previously, they were lost once that connection was replaced after 10–30 minutes. Thank you, [Rowan](https://github.com/celler-cache/celler/pull/127)!
 - All PostgreSQL installations now use the same database schema. Primary keys of databases created before Celler 1.0.0-rc.1 are converted from `bigserial` to identity columns ([#125](https://github.com/celler-cache/celler/issues/125)).
+- `celler use` now stores the access token in the `netrc` file set by `netrc-file` in `nix.conf`. Previously, it overwrote that setting and wrote the token to `~/.config/nix/netrc` unconditionally.
+- `celler use` no longer leaves leftover text at the end of the `netrc` file when the new content is shorter than the old.
 
 ## [1.0.0-rc.1] - 2026-11-09
 
