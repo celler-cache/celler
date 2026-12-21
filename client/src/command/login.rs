@@ -15,7 +15,7 @@ pub struct Login {
     endpoint: String,
 
     /// Access token.
-    #[clap(env = "CELLER_TOKEN")]
+    #[clap(env = "CELLER_TOKEN", hide_env_values = true)]
     token: Option<String>,
 
     /// Set the server as the default.
@@ -27,12 +27,17 @@ pub async fn run(opts: Opts) -> Result<()> {
     let sub = opts.command.as_login().unwrap();
     let mut config = Config::load()?;
 
+    // The token may also be given with the global --token option
+    // (which reads CELLER_TOKEN like the argument below).
+    let token = sub.token.clone().or_else(|| opts.token.clone());
+    let endpoint = sub.endpoint.clone();
+
     if let Some(server) = config.servers.get_mut(&sub.name) {
         eprintln!("✍️ Overwriting server \"{}\"", sub.name.as_str());
 
-        server.endpoint = sub.endpoint.to_owned();
+        server.endpoint = endpoint;
 
-        if let Some(token) = &sub.token {
+        if let Some(token) = &token {
             server.token = Some(ServerTokenConfig::Raw {
                 token: token.clone(),
             });
@@ -43,11 +48,8 @@ pub async fn run(opts: Opts) -> Result<()> {
         config.servers.insert(
             sub.name.to_owned(),
             ServerConfig {
-                endpoint: sub.endpoint.to_owned(),
-                token: sub
-                    .token
-                    .to_owned()
-                    .map(|token| ServerTokenConfig::Raw { token }),
+                endpoint,
+                token: token.map(|token| ServerTokenConfig::Raw { token }),
             },
         );
     }

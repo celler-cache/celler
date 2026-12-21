@@ -166,15 +166,23 @@ struct Info {
 pub async fn run(opts: Opts) -> Result<()> {
     let sub = opts.command.as_cache().unwrap();
     match &sub.command {
-        Command::Create(sub) => create_cache(sub.to_owned()).await,
-        Command::Configure(sub) => configure_cache(sub.to_owned()).await,
-        Command::Destroy(sub) => destroy_cache(sub.to_owned()).await,
-        Command::Info(sub) => show_cache_config(sub.to_owned()).await,
+        Command::Create(sub) => {
+            create_cache(sub.to_owned(), opts.endpoint.clone(), opts.token.clone()).await
+        }
+        Command::Configure(sub) => {
+            configure_cache(sub.to_owned(), opts.endpoint.clone(), opts.token.clone()).await
+        }
+        Command::Destroy(sub) => {
+            destroy_cache(sub.to_owned(), opts.endpoint.clone(), opts.token.clone()).await
+        }
+        Command::Info(sub) => {
+            show_cache_config(sub.to_owned(), opts.endpoint.clone(), opts.token.clone()).await
+        }
     }
 }
 
-async fn create_cache(sub: Create) -> Result<()> {
-    let config = Config::load()?;
+async fn create_cache(sub: Create, endpoint: Option<String>, token: Option<String>) -> Result<()> {
+    let config = Config::load_with_overrides(endpoint, token)?;
 
     let (server_name, server, cache) = config.resolve_cache(&sub.cache)?;
     let api = ApiClient::from_server_config(server.clone())?;
@@ -188,7 +196,7 @@ async fn create_cache(sub: Create) -> Result<()> {
         upstream_cache_key_names: sub.upstream_cache_key_names,
     };
 
-    api.create_cache(cache, request).await?;
+    api.create_cache(&cache, request).await?;
     eprintln!(
         "✨ Created cache \"{}\" on \"{}\"",
         cache.as_str(),
@@ -198,8 +206,12 @@ async fn create_cache(sub: Create) -> Result<()> {
     Ok(())
 }
 
-async fn configure_cache(sub: Configure) -> Result<()> {
-    let config = Config::load()?;
+async fn configure_cache(
+    sub: Configure,
+    endpoint: Option<String>,
+    token: Option<String>,
+) -> Result<()> {
+    let config = Config::load_with_overrides(endpoint, token)?;
 
     let (server_name, server, cache) = config.resolve_cache(&sub.cache)?;
     let mut patch = CacheConfig::blank();
@@ -237,7 +249,7 @@ async fn configure_cache(sub: Configure) -> Result<()> {
     patch.upstream_cache_key_names = sub.upstream_cache_key_names;
 
     let api = ApiClient::from_server_config(server.clone())?;
-    api.configure_cache(cache, &patch).await?;
+    api.configure_cache(&cache, &patch).await?;
 
     eprintln!(
         "✅ Configured \"{}\" on \"{}\"",
@@ -248,8 +260,12 @@ async fn configure_cache(sub: Configure) -> Result<()> {
     Ok(())
 }
 
-async fn destroy_cache(sub: Destroy) -> Result<()> {
-    let config = Config::load()?;
+async fn destroy_cache(
+    sub: Destroy,
+    endpoint: Option<String>,
+    token: Option<String>,
+) -> Result<()> {
+    let config = Config::load_with_overrides(endpoint, token)?;
 
     let (server_name, server, cache) = config.resolve_cache(&sub.cache)?;
 
@@ -276,19 +292,23 @@ async fn destroy_cache(sub: Destroy) -> Result<()> {
     }
 
     let api = ApiClient::from_server_config(server.clone())?;
-    api.destroy_cache(cache).await?;
+    api.destroy_cache(&cache).await?;
 
     eprintln!("🗑️ The cache was destroyed.");
 
     Ok(())
 }
 
-async fn show_cache_config(sub: Info) -> Result<()> {
-    let config = Config::load()?;
+async fn show_cache_config(
+    sub: Info,
+    endpoint: Option<String>,
+    token: Option<String>,
+) -> Result<()> {
+    let config = Config::load_with_overrides(endpoint, token)?;
 
     let (_, server, cache) = config.resolve_cache(&sub.cache)?;
     let api = ApiClient::from_server_config(server.clone())?;
-    let cache_config = api.get_cache_config(cache).await?;
+    let cache_config = api.get_cache_config(&cache).await?;
 
     if let Some(is_public) = cache_config.is_public {
         eprintln!("               Public: {}", is_public);

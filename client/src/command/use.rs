@@ -23,12 +23,12 @@ pub struct Use {
 
 pub async fn run(opts: Opts) -> Result<()> {
     let sub = opts.command.as_use().unwrap();
-    let config = Config::load()?;
+    let config = Config::load_with_overrides(opts.endpoint.clone(), opts.token.clone())?;
 
     let (server_name, server, cache) = config.resolve_cache(&sub.cache)?;
 
     let api = ApiClient::from_server_config(server.clone())?;
-    let cache_config = api.get_cache_config(cache).await?;
+    let cache_config = api.get_cache_config(&cache).await?;
 
     let substituter = cache_config
         .substituter_endpoint

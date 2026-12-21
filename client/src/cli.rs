@@ -20,6 +20,31 @@ use crate::command::watch_store::{self, WatchStore};
 #[clap(version)]
 #[clap(propagate_version = true)]
 pub struct Opts {
+    /// Endpoint of the Celler server to talk to.
+    ///
+    /// This overrides the endpoint from the configuration file, so
+    /// commands can be used without a configuration file (for example,
+    /// from a wrapper script). It can also be set with the
+    /// `CELLER_ENDPOINT` environment variable.
+    #[clap(long, env = "CELLER_ENDPOINT", global = true, value_name = "URL")]
+    pub endpoint: Option<String>,
+
+    /// Access token for the Celler server.
+    ///
+    /// This overrides the token from the configuration file, so
+    /// commands can be used without storing a token in the
+    /// configuration file. Prefer the `CELLER_TOKEN` environment
+    /// variable over this option, as command-line arguments can be
+    /// visible to other processes.
+    #[clap(
+        long,
+        env = "CELLER_TOKEN",
+        global = true,
+        hide_env_values = true,
+        value_name = "TOKEN"
+    )]
+    pub token: Option<String>,
+
     #[clap(subcommand)]
     pub command: Command,
 }
@@ -77,4 +102,47 @@ async fn gen_completions(shell: Option<String>) -> Result<()> {
     );
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use super::*;
+
+    #[test]
+    fn global_endpoint_and_token_before_the_subcommand() {
+        let opts = Opts::try_parse_from([
+            "celler",
+            "--endpoint",
+            "http://example.com",
+            "--token",
+            "secret",
+            "cache",
+            "info",
+            "foo",
+        ])
+        .unwrap();
+
+        assert_eq!(opts.endpoint.as_deref(), Some("http://example.com"));
+        assert_eq!(opts.token.as_deref(), Some("secret"));
+    }
+
+    #[test]
+    fn global_endpoint_and_token_after_the_subcommand() {
+        let opts = Opts::try_parse_from([
+            "celler",
+            "cache",
+            "info",
+            "foo",
+            "--endpoint",
+            "http://example.com",
+            "--token",
+            "secret",
+        ])
+        .unwrap();
+
+        assert_eq!(opts.endpoint.as_deref(), Some("http://example.com"));
+        assert_eq!(opts.token.as_deref(), Some("secret"));
+    }
 }

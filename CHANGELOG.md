@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Global `--endpoint` and `--token` options for the client, also configurable with the `CELLER_ENDPOINT` and `CELLER_TOKEN` environment variables. They override the config file, so commands can run without `celler login` and without storing a token in `~/.config/celler/config.toml`.
+
 ### Changed
 
 - Faster garbage collection on large databases thanks to new database indexes. Backported from Attic [PR #343](https://github.com/zhaofengli/attic/pull/343).
