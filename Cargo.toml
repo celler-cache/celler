@@ -27,7 +27,7 @@ chrono = "0.4.41"
 clap = { version = "4.6", features = ["derive"] }
 digest = "0.11.2"
 displaydoc = "0.2.5"
-enum-as-inner = "0.7.0"
+enum-as-inner = "1.0.0"
 futures = "0.3.31"
 hex = "0.4.3"
 humantime = "2.2.0"
